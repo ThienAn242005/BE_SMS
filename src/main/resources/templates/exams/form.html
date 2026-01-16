@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Exam Form</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+</head>
+<body>
+<div class="container mt-4">
+    <h2 th:text="${exam.id} == null ? 'Add Exam' : 'Edit Exam'"></h2>
+
+    <form th:action="@{/exams/save}" th:object="${exam}" method="post">
+        <input type="hidden" th:field="*{id}" />
+
+        <!-- Exam Date -->
+        <div class="mb-3">
+            <label for="examDate" class="form-label">Exam Date</label>
+            <input type="date" th:field="*{examDate}" class="form-control" id="examDate" required />
+        </div>
+
+        <!-- Room -->
+        <div class="mb-3">
+            <label for="room" class="form-label">Room</label>
+            <input type="text" th:field="*{room}" class="form-control" id="room" required />
+        </div>
+
+        <!-- Seat Number -->
+        <div class="mb-3">
+            <label for="seatNumber" class="form-label">Seat Number</label>
+            <input type="number" th:field="*{seatNumber}" class="form-control" id="seatNumber" />
+        </div>
+
+        <!-- Shift -->
+        <div class="mb-3">
+            <label for="shift" class="form-label">Shift</label>
+            <input type="text" th:field="*{shift}" class="form-control" id="shift" />
+        </div>
+
+        <!-- Course Select -->
+        <div class="mb-3">
+            <label for="course" class="form-label">Course</label>
+            <select th:field="*{course}" class="form-select" id="course">
+                <option th:each="c : ${courses}" th:value="${c}" th:text="${c.name}">Select course</option>
+            </select>
+        </div>
+
+        <!-- Teacher Select -->
+        <div class="mb-3">
+            <label for="teacher" class="form-label">Teacher</label>
+            <select th:field="*{teacher}" class="form-select" id="teacher">
+                <option th:each="t : ${teachers}" th:value="${t}" th:text="${t.fullName}">Select teacher</option>
+            </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a th:href="@{/exams}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Create Department</title>
+</head>
+<body>
+<h1>Create Department</h1>
+<form th:action="@{/departments/save}" th:object="${department}" method="post">
+    <input type="hidden" th:field="*{id}" />
+    Name: <input type="text" th:field="*{name}" /><br/>
+    <button type="submit">Save</button>
+</form>
+<a th:href="@{/departments}">Back</a>
+</body>
+</html>

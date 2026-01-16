@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Create Semester</title>
+</head>
+<body>
+<h1>Create Semester</h1>
+<form th:action="@{/semsters/save}" th:object="${semester}" method="post">
+    <input type="hidden" th:field="*{id}" />
+    Name: <input type="text" th:field="*{name}" /><br/>
+    <button type="submit">Save</button>
+</form>
+<a th:href="@{/semesters}">Back</a>
+</body>
+</html>

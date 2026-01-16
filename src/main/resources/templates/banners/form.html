@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Banner Form</title>
+</head>
+<body>
+<h2 th:text="${banner.id == null} ? 'Create Banner' : 'Edit Banner'"></h2>
+
+<form th:action="@{/banners/save}" th:object="${banner}" method="post">
+    <input type="hidden" th:field="*{id}"/>
+    <div>
+        <label>Title:</label>
+        <input type="text" th:field="*{title}" required/>
+    </div>
+    <div>
+        <label>Image URL:</label>
+        <input type="text" th:field="*{imageUrl}" required/>
+    </div>
+    <div>
+        <label>Link:</label>
+        <input type="text" th:field="*{link}"/>
+    </div>
+    <div>
+        <label>Status:</label>
+        <input type="checkbox" th:field="*{status}"/>
+    </div>
+    <div>
+        <button type="submit">Save</button>
+    </div>
+</form>
+
+<a href="/banners">Back to list</a>
+</body>
+</html>

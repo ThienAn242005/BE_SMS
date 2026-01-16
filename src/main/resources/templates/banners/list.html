@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Banner List</title>
+</head>
+<body>
+<h2>Banner List</h2>
+
+<a href="/banners/create">Create New Banner</a>
+<table border="1">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Image</th>
+        <th>Link</th>
+        <th>Status</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="banner : ${banners}">
+        <td th:text="${banner.id}"></td>
+        <td th:text="${banner.title}"></td>
+        <td><img th:src="${banner.imageUrl}" width="100"/></td>
+        <td th:text="${banner.link}"></td>
+        <td th:text="${banner.status}"></td>
+        <td>
+            <a th:href="@{/banners/edit/{id}(id=${banner.id})}">Edit</a> |
+            <a th:href="@{/banners/delete/{id}(id=${banner.id})}">Delete</a>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>

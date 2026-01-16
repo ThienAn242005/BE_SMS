@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Create Banner</title>
+</head>
+<body>
+<h1>Create Banner</h1>
+<form th:action="@{/banners/save}" th:object="${banner}" method="post">
+    <input type="hidden" th:field="*{id}" />
+    Name: <input type="text" th:field="*{name}" /><br/>
+    <button type="submit">Save</button>
+</form>
+<a th:href="@{/banners}">Back</a>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Edit Schedule</title>
+</head>
+<body>
+<h1>Edit Schedule</h1>
+<form th:action="@{/schedules/update}" th:object="${schedule}" method="post">
+    <input type="hidden" th:field="*{id}" />
+    Name: <input type="text" th:field="*{name}" /><br/>
+    <button type="submit">Edit</button>
+</form>
+<a th:href="@{/schedules}">Back</a>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Danh sách điểm sinh viên</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <style>
+        .table-vcenter td, .table-vcenter th { vertical-align: middle; }
+        .badge-gpa { font-size: 0.9em; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-light">
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-dark">Quản lý điểm sinh viên</h2>
+        <a th:href="@{/grades/create}" class="btn btn-primary px-4 rounded-3 shadow-sm">
+            + Thêm điểm mới
+        </a>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+        <table class="table table-hover table-vcenter mb-0">
+            <thead class="bg-white">
+                <tr class="text-secondary text-uppercase" style="font-size: 0.85rem; letter-spacing: 0.05em;">
+                    <th class="ps-4">ID</th>
+                    <th>Sinh viên</th>
+                    <th>Môn học (Lớp HP)</th>
+                    <th class="text-center">Giữa kỳ</th>
+                    <th class="text-center">Cuối kỳ</th>
+                    <th class="text-center">Bài tập</th>
+                    <th class="text-center">GPA 4.0</th>
+                    <th class="text-center">Điểm chữ</th>
+                    <th class="text-center pe-4">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white">
+                <tr th:each="grade : ${grades}">
+                    <td class="ps-4 text-muted" th:text="${grade.id}"></td>
+                    <td>
+                        <div class="fw-bold text-dark" th:text="${grade.student.fullName}"></div>
+                        <small class="text-muted" th:text="${grade.student.studentCode}"></small>
+                    </td>
+                    <td>
+                        <div class="text-dark" th:text="${grade.course.subject.subjectName}"></div>
+                        <small class="badge bg-light text-dark border">
+                            ID Lớp: <span th:text="${grade.course.id}"></span>
+                        </small>
+                    </td>
+                    <td class="text-center" th:text="${grade.midTerm}"></td>
+                    <td class="text-center" th:text="${grade.finalTerm}"></td>
+                    <td class="text-center" th:text="${grade.assignment}"></td>
+                    <td class="text-center">
+                        <span class="badge bg-primary bg-opacity-10 text-primary badge-gpa px-3 py-2 rounded-pill" 
+                              th:text="${grade.gpa4 != null ? grade.gpa4 : '0.0'}"></span>
+                    </td>
+                    <td class="text-center">
+                        <span class="fw-bold" 
+                              th:classappend="${grade.gradeLetter == 'F' ? 'text-danger' : 'text-success'}"
+                              th:text="${grade.gradeLetter}"></span>
+                    </td>
+                    <td class="text-center pe-4">
+                        <div class="btn-group">
+                            <a th:href="@{/grades/edit/{id}(id=${grade.id})}" 
+                               class="btn btn-sm btn-outline-warning">Sửa</a>
+                            <a th:href="@{/grades/delete/{id}(id=${grade.id})}" 
+                               class="btn btn-sm btn-outline-danger"
+                               onclick="return confirm('Bạn có chắc chắn muốn xóa dòng điểm này?')">Xóa</a>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(grades)}">
+                    <td colspan="9" class="text-center py-5 text-muted italic">
+                        Chưa có dữ liệu điểm số nào được ghi nhận.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

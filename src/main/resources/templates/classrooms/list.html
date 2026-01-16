@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Classroom List</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+</head>
+
+<body>
+    <div class="container mt-4">
+        <h2>ClassRoom</h2>
+        <a th:href="@{/classrooms/create}" class="btn btn-primary mb-3">Add Class</a>
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name Classroom</th>
+                    <th>Course Year</th>
+
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="classroom : ${classrooms}">
+                    <td th:text="${classroom.id}"></td>
+                    <td th:text="${classroom.className}"></td>
+                    <td th:text="${classroom.courseYear}"></td>
+
+                    <td>
+                        <a th:href="@{/classrooms/edit/{id}(id=${classroom.id})}"
+                            class="btn btn-sm btn-warning">Edit</a>
+                        <a th:href="@{/classrooms/delete/{id}(id=${classroom.id})}" class="btn btn-sm btn-danger"
+                            onclick="return confirm('Are you sure?')">Delete</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</body>
+
+</html>

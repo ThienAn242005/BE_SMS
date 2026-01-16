@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Semester List</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+</head>
+<body>
+<div class="container mt-4">
+    <h2>Semester Management</h2>
+    <a th:href="@{/semesters/create}" class="btn btn-primary mb-3">Add Semester</a>
+
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Semester Name</th> <th>Start Date</th>    <th>End Date</th>      <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="semester : ${semesters}">
+                <td th:text="${semester.id}"></td>
+                <td th:text="${semester.name}"></td>
+                <td th:text="${semester.startDate}"></td>
+                <td th:text="${semester.endDate}"></td>
+                
+                <td>
+                    <a th:href="@{/semesters/edit/{id}(id=${semester.id})}" class="btn btn-sm btn-warning">Edit</a>
+                    <a th:href="@{/semesters/delete/{id}(id=${semester.id})}" class="btn btn-sm btn-danger"
+                       onclick="return confirm('Are you sure you want to delete this semester?')">Delete</a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html> 
