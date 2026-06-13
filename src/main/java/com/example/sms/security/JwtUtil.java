@@ -4,38 +4,33 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.io.Encoders; // Thêm import này
-import io.jsonwebtoken.io.Decoders; // Thêm import này
 
 import java.security.Key;
 import java.util.Date;
 
 public class JwtUtil {
-    // Chuỗi 32 ký tự ban đầu (256 bit)
-    private static final String ORIGINAL_SECRET_STRING = "01234567890123456789012345678901"; 
+    // Chuỗi bí mật (Phải đủ 32 ký tự trở lên cho HS256)
+    private static final String SECRET_STRING = "01234567890123456789012345678901234567890123456789"; 
     
-    // **BƯỚC 1: MÃ HÓA CHUỖI GỐC SANG BASE64**
-    // Key JWT hiện đại thường yêu cầu là chuỗi Base64.
-    private static final String SECRET_KEY = Encoders.BASE64.encode(ORIGINAL_SECRET_STRING.getBytes());
-    
-    // **BƯỚC 2: GIẢI MÃ VÀ TẠO KEY**
-    // Giải mã Base64 trước khi tạo Key. Đây là cách chuẩn để đảm bảo tính toàn vẹn chữ ký.
-    private static final Key key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET_KEY)); // <-- ĐÂY LÀ KHẮC PHỤC CHÍNH
+    // Tạo Key một lần duy nhất từ chuỗi byte
+    private static final Key key = Keys.hmacShaKeyFor(SECRET_STRING.getBytes());
 
-    private static final long EXPIRATION = 24 * 60 * 60 * 1000; // 1 day
+    private static final long EXPIRATION = 24 * 60 * 60 * 1000; // 1 ngày
 
-    public static String generateToken(String username) {
+    // SỬA LẠI: Dùng Key object để ký cho đồng bộ
+    public static String generateToken(String username, String role) {
         return Jwts.builder()
+                .claim("role", role) // Nạp role vào claim
                 .setSubject(username)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION))
-                .signWith(key, SignatureAlgorithm.HS256)
+                .signWith(key, SignatureAlgorithm.HS256) // Dùng KEY object thay vì String
                 .compact();
     }
 
     public static Claims parseToken(String token) {
         return Jwts.parserBuilder()
-                .setSigningKey(key)
+                .setSigningKey(key) // Dùng chung KEY object ở trên
                 .build()
                 .parseClaimsJws(token)
                 .getBody();

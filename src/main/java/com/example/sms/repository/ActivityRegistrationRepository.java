@@ -23,4 +23,5 @@ public interface ActivityRegistrationRepository extends JpaRepository<ActivityRe
         Long studentId, Long semesterId, String status
     );
     List<ActivityRegistration> findByStudentId(Long studentId);
+    long countByActivityId(Long activityId);
 }

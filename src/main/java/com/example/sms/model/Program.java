@@ -5,6 +5,8 @@ import lombok.*;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 @Entity
 @Table(name = "program")
 @Data
@@ -31,6 +33,7 @@ public class Program {
     private Department department;
 
     @OneToMany(mappedBy = "program")
+    @JsonIgnore
     private List<Student> students = new ArrayList<>();
 
     // XÓA @ManyToMany cũ, THAY BẰNG:

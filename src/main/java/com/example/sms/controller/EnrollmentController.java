@@ -2,6 +2,8 @@ package com.example.sms.controller;
 
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -13,6 +15,7 @@ import com.example.sms.services.CourseService;
 
 @Controller 
 @RequestMapping("/enrollments")
+@PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
 public class EnrollmentController {
 
     private final EnrollmentService service;

@@ -64,4 +64,9 @@ public ResponseEntity<String> generateSchedule(
         return ResponseEntity.badRequest().body("Lỗi: " + e.getMessage());
     }
 }
+@GetMapping("/student/code/{studentCode}")
+public ResponseEntity<?> getScheduleByStudentCode(@PathVariable String studentCode) {
+    // Gọi xuống service xử lý tìm theo mã sinh viên
+    return ResponseEntity.ok(service.findByStudentCode(studentCode));
+}
 }

@@ -24,4 +24,7 @@ public class ClassRoom {
     @OneToMany(mappedBy = "classRoom", cascade = CascadeType.ALL)
     @JsonIgnore
     private List<Student> students;
+    @OneToOne
+    @JoinColumn(name = "advisor_id")
+    private Teacher advisor;
 }

@@ -4,12 +4,14 @@ import com.example.sms.model.AcademicTerm;
 import com.example.sms.repository.AcademicTermRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/academic-terms")
+@PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
 @CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 public class AcademicTermApiController {
 

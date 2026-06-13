@@ -3,12 +3,16 @@ package com.example.sms.services;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.messaging.simp.SimpMessagingTemplate; // THÊM CÁI NÀY
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import com.example.sms.model.Notification;
 import com.example.sms.model.NotificationReadStatus;
+import com.example.sms.model.Student;
+import com.example.sms.model.Teacher;
 import com.example.sms.repository.NotificationReadStatusRepository;
 import com.example.sms.repository.NotificationRepository;
+import com.example.sms.repository.StudentRepository; // Thêm Repo này
+import com.example.sms.repository.TeacherRepository; // Thêm Repo này
 import jakarta.transaction.Transactional;
 
 @Service
@@ -20,19 +24,21 @@ public class NotificationService {
     private NotificationReadStatusRepository readStatusRepo;
 
     @Autowired
-    private SimpMessagingTemplate messagingTemplate; // 1. INJECT CÁI NÀY ĐỂ ĐẨY TIN
+    private StudentRepository studentRepo; // Inject để tìm ID từ code
 
-    // --- HÀM MỚI: DÙNG ĐỂ GỬI THÔNG BÁO REAL-TIME ---
+    @Autowired
+    private TeacherRepository teacherRepo; // Inject để tìm ID từ code
+
+    @Autowired
+    private SimpMessagingTemplate messagingTemplate;
+
     @Transactional
     public void createAndSendNotification(Notification noti) {
-        // Lưu vào DB trước để lấy ID
         Notification savedNoti = repo.save(noti);
         
-        // Nếu là thông báo chung (Global)
         if (Boolean.TRUE.equals(savedNoti.getIsGlobal())) {
             messagingTemplate.convertAndSend("/topic/global", savedNoti);
         } 
-        // Nếu là thông báo riêng cho 1 sinh viên (Lịch bù, học phí...)
         else if (savedNoti.getStudent() != null) {
             String destination = "/queue/notifications";
             messagingTemplate.convertAndSendToUser(
@@ -43,11 +49,13 @@ public class NotificationService {
         }
     }
 
-    // --- CÁC HÀM CŨ CỦA ANH (GIỮ NGUYÊN) ---
-    public List<Notification> getNotificationsForStudent(Long studentId) {
-        List<Notification> allNotis = repo.findRelevantNotifications(studentId);
+    // --- SỬA LẠI: Nhận String (studentCode/teacherCode) thay vì Long ---
+    public List<Notification> getNotificationsForStudent(String identifier) {
+        Long targetId = findIdByIdentifier(identifier);
+        
+        List<Notification> allNotis = repo.findRelevantNotifications(targetId);
         for (Notification n : allNotis) {
-            if (readStatusRepo.existsByNotificationIdAndStudentId(n.getId(), studentId)) {
+            if (readStatusRepo.existsByNotificationIdAndStudentId(n.getId(), targetId)) {
                 n.setIsRead(true); 
             }
         }
@@ -55,13 +63,15 @@ public class NotificationService {
     }
 
     @Transactional
-    public void markAllAsRead(Long studentId) {
-        List<Notification> allNotis = repo.findRelevantNotifications(studentId);
+    public void markAllAsRead(String identifier) {
+        Long targetId = findIdByIdentifier(identifier);
+        
+        List<Notification> allNotis = repo.findRelevantNotifications(targetId);
         for (Notification n : allNotis) {
-            if (!readStatusRepo.existsByNotificationIdAndStudentId(n.getId(), studentId)) {
+            if (!readStatusRepo.existsByNotificationIdAndStudentId(n.getId(), targetId)) {
                 NotificationReadStatus status = new NotificationReadStatus();
                 status.setNotificationId(n.getId());
-                status.setStudentId(studentId);
+                status.setStudentId(targetId);
                 status.setReadAt(LocalDateTime.now());
                 readStatusRepo.save(status);
             }
@@ -70,5 +80,18 @@ public class NotificationService {
                 repo.save(n);
             }
         }
+    }
+
+    // Hàm bổ trợ để tìm ID Long từ mã Code String
+    private Long findIdByIdentifier(String identifier) {
+        // Thử tìm trong bảng Sinh viên trước
+        return studentRepo.findByStudentCode(identifier)
+                .map(Student::getId)
+                .orElseGet(() -> 
+                    // Nếu không có thì tìm trong bảng Giảng viên
+                    teacherRepo.findByTeacherCode(identifier)
+                            .map(Teacher::getId)
+                            .orElseThrow(() -> new RuntimeException("Không tìm thấy mã: " + identifier))
+                );
     }
 }

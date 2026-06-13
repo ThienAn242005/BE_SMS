@@ -2,11 +2,15 @@ package com.example.sms.dto;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@NoArgsConstructor
 @Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class StudentProfileDTO {
     private Long id;
     private String studentCode;
@@ -16,9 +20,16 @@ public class StudentProfileDTO {
     private String avatar;
     private String birthday;
     private String department;
-    // THÊM 2 TRƯỜNG NÀY VÀO ĐÂY
     private String academicStatus;
     private Double gpa;
-    private String attendanceStatus; // Lưu 'PRESENT', 'ABSENT', 'LATE'
+    private String className;
+    private String attendanceStatus;
     private String attendanceNote;
+    private boolean isLocked;
+    private String lockReason;
+    @JsonProperty("isDebt")
+    private boolean isDebt;
+    private Double totalDebt;
+    private Double balance;
+    private List<String> debtSubjects;
 }

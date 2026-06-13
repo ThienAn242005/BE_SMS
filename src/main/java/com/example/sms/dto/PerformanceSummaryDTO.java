@@ -15,11 +15,4 @@ public class PerformanceSummaryDTO {
     private int accumulatedCredits;
     private int remainingCredits;
     private double gpaCumulative;
-
-    // Constructor, Getters, và Setters (Hãy tạo chúng, tôi lược bớt ở đây)
-    // ...
-    
-    // Ví dụ về Getters
-   
-    // ... các trường khác
 }

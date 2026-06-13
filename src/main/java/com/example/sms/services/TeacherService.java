@@ -1,4 +1,3 @@
-// TeacherService.java
 package com.example.sms.services;
 
 import java.time.format.DateTimeFormatter;
@@ -24,12 +23,15 @@ public class TeacherService {
     private final TeacherRepository repository;
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
-    @Autowired private StudentRepository studentRepository;
+    private final StudentRepository studentRepository;
 
-    public TeacherService(TeacherRepository repository, UserRepository userRepository) {
+    public TeacherService(TeacherRepository repository, 
+                          UserRepository userRepository,
+                          StudentRepository studentRepository) {
         this.repository = repository;
         this.userRepository = userRepository;
-        this.passwordEncoder = new BCryptPasswordEncoder(); // mã hóa password
+        this.studentRepository = studentRepository;
+        this.passwordEncoder = new BCryptPasswordEncoder();
     }
 
     public List<Teacher> getAll() {
@@ -41,28 +43,24 @@ public class TeacherService {
     }
 
     public Teacher save(Teacher teacher) {
-        // Nếu là tạo mới (ID null) thì tạo user
         if (teacher.getId() == null) {
             User user = new User();
             user.setUsername(teacher.getTeacherCode());
             user.setFullName(teacher.getFullName()); 
             user.setEmail(teacher.getEmail());
-            // Lấy ngày sinh format ddMMyyyy làm password
-            if (teacher.getBirthday() != null) {
-                String rawPassword = teacher.getBirthday().format(DateTimeFormatter.ofPattern("ddMMyyyy"));
-                user.setPassword(passwordEncoder.encode(rawPassword)); // mã hóa
-            } else {
-                user.setPassword(passwordEncoder.encode("default123")); // nếu chưa có birthday
-            }
-
-            user.setRole(Role.ACCOUNTANT); // gán role
+            
+            String rawPassword = (teacher.getBirthday() != null) 
+                ? teacher.getBirthday().format(DateTimeFormatter.ofPattern("ddMMyyyy")) 
+                : "default123";
+                
+            user.setPassword(passwordEncoder.encode(rawPassword));
+            user.setRole(Role.TEACHER); 
             userRepository.save(user);
 
             teacher.setUser(user);
         } else {
-            // Nếu update, giữ nguyên user
-            Optional<Teacher> existing = repository.findById(teacher.getId());
-            existing.ifPresent(e -> teacher.setUser(e.getUser()));
+            repository.findById(teacher.getId())
+                      .ifPresent(existing -> teacher.setUser(existing.getUser()));
         }
 
         return repository.save(teacher);
@@ -71,21 +69,29 @@ public class TeacherService {
     public void delete(Long id) {
         repository.deleteById(id);
     }
+
     public List<AdvisorStudentDTO> getStudentsByClass(Long classId) {
-    List<Student> students = studentRepository.findByClassId(classId);
-    
-    return students.stream().map(s -> {
-        AdvisorStudentDTO dto = new AdvisorStudentDTO();
-        dto.setId(s.getId());
-        dto.setStudentCode(s.getUser().getUsername());
-        dto.setFullName(s.getFullName());
-        dto.setEmail(s.getUser().getEmail());
-        dto.setPhone(s.getPhone());
-        dto.setAcademicStatus(s.getAcademicStatus().toString());
-        dto.setGpa(s.getGpa());
+        List<Student> students = studentRepository.findByClassId(classId);
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         
-        
-        return dto;
-    }).collect(Collectors.toList());
-}
+        return students.stream().map(s -> {
+            AdvisorStudentDTO dto = new AdvisorStudentDTO();
+            dto.setId(s.getId());
+            dto.setStudentCode(s.getStudentCode());
+            dto.setFullName(s.getFullName());
+
+            if (s.getProfile() != null) {
+                dto.setEmail(s.getProfile().getEmail());
+                dto.setPhone(s.getProfile().getPhone());
+            }
+
+            if (s.getAcademic() != null) {
+                dto.setAcademicStatus(s.getAcademic().getAcademicStatus());
+                dto.setGpa(s.getAcademic().getGpa());
+                dto.setDebt(s.getAcademic().isDebt());
+            }
+            
+            return dto;
+        }).collect(Collectors.toList());
+    }
 }

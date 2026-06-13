@@ -1,81 +1,78 @@
 package com.example.sms.model;
 
-import java.time.LocalDate;
-import java.util.List;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.ToString;
-import jakarta.persistence.*;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+
+import java.util.List;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "students", uniqueConstraints = {
-        @UniqueConstraint(columnNames = { "studentCode" }),
-        @UniqueConstraint(columnNames = { "email" }),
-        @UniqueConstraint(columnNames = { "phone" })
-})
-@ToString(exclude = "classRoom")
+@Table(name = "students")
 public class Student {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String studentCode; // duy nhất
-
-    private String status;
-
-    @Column(nullable = false)
-    private String fullName; // có thể trùng
-
     @Column(nullable = false, unique = true)
-    private String email; // duy nhất
+    private String studentCode;
 
-    @Column(unique = true)
-    private String phone; // duy nhất
-    private boolean isDebt;
-    private String address; // có thể trùng
-    private Integer age; // có thể trùng
-    @JsonFormat(pattern = "dd-MM-yyyy")
-    private LocalDate birthday; // có thể trùng
-    private Double gpa;
-    @Column(name = "academic_status")
-private String academicStatus; // "NORMAL", "WARNING", "DISMISSAL"
+    @Column(nullable = false)
+    private String fullName;
+
+    // KẾT NỐI 1-1 VỚI HỒ SƠ CÁ NHÂN
+    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @JoinColumn(name = "profile_id", referencedColumnName = "id")
+    private StudentProfile profile;
+
+    // KẾT NỐI 1-1 VỚI THÔNG TIN HỌC THUẬT
+    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @JoinColumn(name = "academic_id", referencedColumnName = "id")
+    private StudentAcademic academic;
+
+    // CÁC QUAN HỆ KHÁC
     @ManyToOne
     @JoinColumn(name = "classroom_id")
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("students")
+    @JsonIgnoreProperties("students")
     private ClassRoom classRoom;
+
     @ManyToOne
-    @JoinColumn(name = "program_id") 
-    @JsonIgnore
-    private Program program;
-    @ManyToOne(fetch = FetchType.EAGER) 
     @JoinColumn(name = "department_id")
-    
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("students") 
+    @JsonIgnoreProperties("students")
     private Department department;
 
-    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
-    @JsonIgnore
-    private List<Enrollment> enrollments;
-
-    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
-    @JsonIgnore
-    private List<Payment> payments;
-
-    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
-    @JsonIgnore 
-    private List<Grade> grades;
+    @ManyToOne
+    @JoinColumn(name = "program_id")
+    private Program program;
 
     @OneToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "user_id")
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties("student")
+    @JsonIgnoreProperties("student")
     private User user;
+
+    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
+    private List<Enrollment> enrollments;
+
+    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
+    private List<Payment> payments;
+
+    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
+    private List<Grade> grades;
 }

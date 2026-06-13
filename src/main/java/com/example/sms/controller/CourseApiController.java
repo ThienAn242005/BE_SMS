@@ -11,6 +11,7 @@ import com.example.sms.services.SubjectService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -19,6 +20,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/courses")
+@PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
 public class CourseApiController {
 
     private final CourseService courseService;

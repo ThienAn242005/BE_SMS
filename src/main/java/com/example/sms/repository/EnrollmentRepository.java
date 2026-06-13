@@ -11,6 +11,17 @@ import java.util.List;
 
 @Repository
 public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
+
+    // --- 🟢 BỔ SUNG: TRUY VẤN THEO STUDENT CODE (DÙNG CHO CLIENT/REACT) ---
+
+    // Tìm tất cả đăng ký của một sinh viên dựa trên mã sinh viên (String)
+    List<Enrollment> findByStudentStudentCode(String studentCode);
+
+    // Tìm danh sách đăng ký đã duyệt dựa trên mã sinh viên
+    List<Enrollment> findByStudentStudentCodeAndApprovedTrue(String studentCode);
+
+    
+    // --- 🔵 CÁC HÀM CŨ (GIỮ NGUYÊN TUYỆT ĐỐI) ---
     
     // 1. Tìm danh sách đăng ký theo khóa học
     List<Enrollment> findByCourseId(Long courseId);

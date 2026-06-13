@@ -1,12 +1,9 @@
 package com.example.sms.controller;
 
 import com.example.sms.dto.PasswordDTO;
-import com.example.sms.dto.PerformanceSummaryDTO;
 import com.example.sms.dto.StudentProfileDTO;
 import com.example.sms.enums.Role;
-import com.example.sms.model.Department;
-import com.example.sms.model.Student;
-import com.example.sms.model.User;
+import com.example.sms.model.*;
 import com.example.sms.repository.DepartmentRepository;
 import com.example.sms.repository.StudentRepository;
 import com.example.sms.repository.UserRepository;
@@ -14,12 +11,14 @@ import com.example.sms.security.JwtUtil;
 import com.example.sms.services.StudentPerformanceService;
 import com.example.sms.services.StudentService;
 import com.example.sms.mapper.StudentMapper;
+import org.springframework.security.core.Authentication;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -38,18 +37,22 @@ public class StudentApiController {
 
     @Autowired
     private UserRepository userRepository;
+    
     @Autowired
     private StudentRepository studentRepository;
+    
     @Autowired
     private DepartmentRepository departmentRepository;
+    
     @Autowired
     private StudentService studentService;
+    
     @Autowired
     private StudentPerformanceService performanceService;
+    
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;
 
-    // 1. LẤY THÔNG TIN CÁ NHÂN (Cho người đang đăng nhập)
     @GetMapping("/me")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getCurrentStudent(@RequestHeader("Authorization") String authHeader) {
@@ -58,18 +61,35 @@ public class StudentApiController {
             String username = JwtUtil.parseToken(token).getSubject();
 
             User user = userRepository.findByUsername(username)
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+                    .orElseThrow(() -> new RuntimeException("Người dùng không tồn tại"));
 
             Student student = studentService.findByUser(user)
                     .orElseThrow(() -> new RuntimeException("Hồ sơ sinh viên không tồn tại"));
 
             return ResponseEntity.ok(StudentMapper.toDTO(student, user));
         } catch (Exception e) {
-            return ResponseEntity.status(401).body("Lỗi xác thực: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Lỗi xác thực: " + e.getMessage());
         }
     }
-
-    // 2. LẤY TẤT CẢ SINH VIÊN (Chỉ ADMIN)
+    @GetMapping("/code/{studentCode}")
+@PreAuthorize("hasRole('ADMIN')")
+public ResponseEntity<?> getStudentByCodeForAdmin(@PathVariable String studentCode) {
+    return studentRepository.findByStudentCode(studentCode)
+            .map(s -> ResponseEntity.ok(StudentMapper.toDTO(s, s.getUser())))
+            .orElse(ResponseEntity.notFound().build());
+}
+      @GetMapping("/{studentCode}/curriculum")
+    @PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
+    public ResponseEntity<?> getStudentCurriculum(@PathVariable String studentCode) {
+        try {
+            // Giả sử logic xử lý nhóm môn học theo học kỳ nằm trong StudentService
+            // Trả về Map<String, List<SubjectDTO>>
+            return ResponseEntity.ok(studentService.getCurriculumByStudentCode(studentCode));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Không thể tải chương trình học: " + e.getMessage());
+        }
+    }
     @GetMapping("/all")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<StudentProfileDTO>> getAllStudents() {
@@ -78,99 +98,103 @@ public class StudentApiController {
                 .collect(Collectors.toList()));
     }
 
-   @PostMapping("/add")
-@Transactional
-public ResponseEntity<?> createStudent(@RequestBody Map<String, Object> payload) {
-    try {
-        // 1. Lấy dữ liệu từ payload
-        String phone = (String) payload.get("phone");
-        String email = (String) payload.get("email");
-        String fullName = (String) payload.get("fullName");
-        String deptName = (String) payload.get("department");
+    @PostMapping("/add")
+    @Transactional
+    public ResponseEntity<?> createStudent(@RequestBody Map<String, Object> payload) {
+        try {
+            String phone = (String) payload.get("phone");
+            String email = (String) payload.get("email");
+            String fullName = (String) payload.get("fullName");
+            String deptName = (String) payload.get("department");
 
-        // 2. VALIDATE SĐT (Phải là 10 chữ số)
-        if (phone == null || !phone.matches("\\d{10}")) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Số điện thoại không hợp lệ (phải có đúng 10 chữ số)!"));
+            if (phone == null || !phone.matches("\\d{10}")) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Số điện thoại 10 chữ số không hợp lệ!"));
+            }
+
+            if (email == null || email.isEmpty() || fullName == null || fullName.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Email và Họ tên là bắt buộc!"));
+            }
+
+            if (userRepository.existsByEmail(email)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Email này đã tồn tại!"));
+            }
+
+            Student student = new Student();
+            student.setFullName(fullName);
+            
+            StudentProfile profile = new StudentProfile();
+            profile.setEmail(email);
+            profile.setPhone(phone);
+            
+            if (payload.get("birthday") != null && !payload.get("birthday").toString().isEmpty()) {
+                LocalDate bday = LocalDate.parse(payload.get("birthday").toString());
+                profile.setBirthday(bday);
+            }
+            student.setProfile(profile);
+
+            StudentAcademic academic = new StudentAcademic();
+            academic.setAcademicStatus("NORMAL");
+            academic.setGpa(0.0);
+            academic.setDebt(false);
+            student.setAcademic(academic);
+
+            Department dept = departmentRepository.findByName(deptName)
+                    .orElseThrow(() -> new RuntimeException("Khoa '" + deptName + "' không tồn tại!"));
+            student.setDepartment(dept);
+
+            String autoCode = "SV" + String.format("%03d", studentRepository.count() + 1);
+            student.setStudentCode(autoCode);
+
+            User newUser = new User();
+            newUser.setUsername(autoCode);
+            newUser.setEmail(email);
+            newUser.setFullName(fullName);
+            newUser.setRole(Role.STUDENT);
+            newUser.setEnabled(true);
+            
+            String rawPass = (profile.getBirthday() != null) 
+                ? profile.getBirthday().format(DateTimeFormatter.ofPattern("ddMMyyyy")) 
+                : "123456";
+            newUser.setPassword(passwordEncoder.encode(rawPass));
+
+            student.setUser(userRepository.save(newUser));
+            return ResponseEntity.ok(studentRepository.save(student));
+
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Lỗi: " + e.getMessage()));
         }
-
-        // 3. Validate Email và Họ tên bắt buộc
-        if (email == null || email.isEmpty() || fullName == null || fullName.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Email và Họ tên là bắt buộc!"));
-        }
-
-        // 4. Kiểm tra trùng lặp Email
-        if (userRepository.existsByEmail(email)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Email này đã tồn tại trong hệ thống!"));
-        }
-
-        // 5. Khởi tạo đối tượng Student
-        Student student = new Student();
-        student.setFullName(fullName);
-        student.setEmail(email);
-        student.setPhone(phone);
-        
-        // Xử lý ngày sinh và tính tuổi
-        if (payload.get("birthday") != null && !payload.get("birthday").toString().isEmpty()) {
-            student.setBirthday(LocalDate.parse(payload.get("birthday").toString()));
-            student.setAge(Period.between(student.getBirthday(), LocalDate.now()).getYears());
-        }
-
-        // 6. Validate và gán Department
-        Department dept = departmentRepository.findByName(deptName)
-                .orElseThrow(() -> new RuntimeException("Khoa '" + deptName + "' không tồn tại!"));
-        student.setDepartment(dept);
-
-        // 7. Sinh mã sinh viên tự động
-        String autoCode = "SV" + String.format("%03d", studentRepository.count() + 1);
-        student.setStudentCode(autoCode);
-
-        // 8. Tạo tài khoản User tương ứng
-        User newUser = new User();
-        newUser.setUsername(autoCode);
-        newUser.setEmail(email);
-        newUser.setFullName(fullName);
-        newUser.setRole(Role.ACCOUNTANT);
-        newUser.setEnabled(true);
-        
-        // Mật khẩu mặc định theo ngày sinh hoặc 123456
-        String rawPass = (student.getBirthday() != null) 
-            ? student.getBirthday().format(DateTimeFormatter.ofPattern("ddMMyyyy")) 
-            : "123456";
-        newUser.setPassword(passwordEncoder.encode(rawPass));
-
-        // 9. Lưu User và Student
-        student.setUser(userRepository.save(newUser));
-        return ResponseEntity.ok(studentRepository.save(student));
-
-    } catch (Exception e) {
-        // Trả về lỗi hệ thống nếu có (ví dụ lỗi parse ngày tháng)
-        return ResponseEntity.badRequest().body(Map.of("message", "Lỗi: " + e.getMessage()));
     }
-}
 
-    // 4. XEM TÓM TẮT ĐIỂM (Validate: Chỉ xem được của mình)
     @GetMapping("/{studentId}/performance-summary")
-    public ResponseEntity<?> getPerformanceSummary(@PathVariable Long studentId, Principal principal) {
-        // User user = userRepository.findByUsername(principal.getName()).get();
-        // Student currentStudent = studentService.findByUser(user).orElse(null);
-
-        // if (currentStudent == null || !currentStudent.getId().equals(studentId)) {
-        //     return ResponseEntity.status(403).body("Bạn không có quyền xem dữ liệu của sinh viên khác");
-        // }
-
+    public ResponseEntity<?> getPerformanceSummary(@PathVariable Long studentId) {
         return ResponseEntity.ok(performanceService.getPerformanceSummary(studentId));
     }
 
-    // 5. ĐỔI MẬT KHẨU
     @PostMapping("/change-password")
-    public ResponseEntity<?> changePassword(@RequestBody PasswordDTO passwordDTO, Principal principal) {
-        if (studentService.updatePassword(principal.getName(), passwordDTO)) {
-            return ResponseEntity.ok("Đổi mật khẩu thành công!");
-        }
-        return ResponseEntity.badRequest().body("Mật khẩu cũ không chính xác!");
+public ResponseEntity<?> changePassword(@RequestBody PasswordDTO passwordDTO) {
+
+    Authentication auth =
+            SecurityContextHolder.getContext().getAuthentication();
+
+    if (auth == null || !auth.isAuthenticated()
+            || auth instanceof AnonymousAuthenticationToken) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body("Bạn chưa đăng nhập");
     }
 
-    // 6. XÓA SINH VIÊN (Chỉ ADMIN)
+    String username = auth.getName();
+
+    if (studentService.updatePassword(username, passwordDTO)) {
+        return ResponseEntity.ok("Đổi mật khẩu thành công!");
+    }
+
+    return ResponseEntity
+            .badRequest()
+            .body("Mật khẩu cũ không chính xác!");
+}
+
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteStudent(@PathVariable Long id) {

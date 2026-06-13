@@ -1,33 +1,14 @@
 package com.example.sms.controller;
 
 import com.example.sms.dto.AdvisorStudentDTO;
-import com.example.sms.dto.MaterialRequest;
 import com.example.sms.dto.ScheduleResponse;
 import com.example.sms.dto.StudentGradeDTO;
 import com.example.sms.enums.Role;
-import com.example.sms.model.Course;
-import com.example.sms.model.Enrollment;
-import com.example.sms.model.Grade;
-import com.example.sms.model.Material;
-import com.example.sms.model.Schedule;
-import com.example.sms.model.Student;
-import com.example.sms.model.Teacher;
-import com.example.sms.model.User;
-import com.example.sms.repository.CourseRepository;
-import com.example.sms.repository.EnrollmentRepository;
-import com.example.sms.repository.GradeRepository;
-import com.example.sms.repository.MaterialRepository;
-import com.example.sms.repository.StudentRepository;
-import com.example.sms.repository.TeacherRepository;
-import com.example.sms.repository.UserRepository;
-import com.example.sms.services.CourseService;
-import com.example.sms.services.MaterialService;
-import com.example.sms.services.STService;
-import com.example.sms.services.ScheduleService;
-import com.example.sms.services.TeacherService;
+import com.example.sms.model.*;
+import com.example.sms.repository.*;
+import com.example.sms.services.*;
 
 import jakarta.transaction.Transactional;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,6 +19,7 @@ import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/teachers")
@@ -50,7 +32,7 @@ public class TeacherApiController {
     @Autowired
     private PasswordEncoder passwordEncoder;
     @Autowired
-    private CourseService courseService; // Thêm vào đây
+    private CourseService courseService;
     @Autowired
     private CourseRepository courseRepository;
     @Autowired
@@ -67,6 +49,8 @@ public class TeacherApiController {
     private STService stService;
     @Autowired
     private ScheduleService service;
+    @Autowired
+    private ClassRoomRepository classRoomRepository; // Thêm dòng này vào
 
     // --- QUẢN LÝ GIẢNG VIÊN ---
 
@@ -75,18 +59,22 @@ public class TeacherApiController {
         return teacherRepository.findAll();
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Teacher> getTeacherById(@PathVariable Long id) {
-        return teacherRepository.findById(id)
+    // CHUYỂN SANG TEACHER CODE
+    @GetMapping("/{teacherCode}")
+    public ResponseEntity<Teacher> getTeacherById(@PathVariable String teacherCode) {
+        return teacherRepository.findByTeacherCode(teacherCode)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/{teacherId}/dashboard-stats")
-    public ResponseEntity<?> getDashboardStats(@PathVariable Long teacherId) {
-        // 1. Kiểm tra giảng viên tồn tại
-        Teacher teacher = teacherRepository.findById(teacherId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy GV"));
+    // CHUYỂN SANG TEACHER CODE
+    @GetMapping("/{teacherCode}/dashboard-stats")
+    public ResponseEntity<?> getDashboardStats(@PathVariable String teacherCode) {
+        // 1. Kiểm tra giảng viên tồn tại bằng Code
+        Teacher teacher = teacherRepository.findByTeacherCode(teacherCode)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy GV với mã: " + teacherCode));
+
+        Long teacherId = teacher.getId();
 
         // 2. Lấy số liệu tổng quát
         Long totalClasses = courseRepository.countByTeacherId(teacherId);
@@ -97,20 +85,19 @@ public class TeacherApiController {
         // 3. Chuẩn bị dữ liệu biểu đồ và lịch dạy
         List<Course> courses = courseRepository.findByTeacherId(teacherId);
 
-        // Map dữ liệu cho biểu đồ (Lấy mã lớp và sĩ số hiện tại)
+        // Map dữ liệu cho biểu đồ
         List<java.util.Map<String, Object>> chartData = courses.stream().map(c -> {
             java.util.Map<String, Object> item = new java.util.HashMap<>();
-            item.put("courseCode", c.getSectionCode()); // Ví dụ: CSC10001_L01
+            item.put("courseCode", c.getSectionCode());
             item.put("enrolled", c.getCurrentEnrolled());
             return item;
-        }).collect(java.util.stream.Collectors.toList());
+        }).collect(Collectors.toList());
 
-        // Gom tất cả vào một Object để trả về
         java.util.Map<String, Object> response = new java.util.HashMap<>();
         response.put("totalClasses", totalClasses);
         response.put("totalStudents", totalStudents);
         response.put("chartData", chartData);
-        response.put("upcomingClasses", courses); // Trả về list để hiện lịch dạy
+        response.put("upcomingClasses", courses);
 
         return ResponseEntity.ok(response);
     }
@@ -134,12 +121,10 @@ public class TeacherApiController {
                 grade.setCourse(en.getCourse());
             }
 
-            // Nhận điểm từ Frontend
             grade.setMidTerm(parseDouble(item.get("midTerm")));
             grade.setFinalTerm(parseDouble(item.get("finalTerm")));
             grade.setAssignment(parseDouble(item.get("assignment")));
 
-            // Tính toán (Giữ nguyên logic của bạn)
             double total = (grade.getAssignment() * 0.2) + (grade.getMidTerm() * 0.3) + (grade.getFinalTerm() * 0.5);
             grade.setScore(Math.round(total * 10.0) / 10.0);
             grade.setGradeLetter(calculateGradeLetter(grade.getScore()));
@@ -149,7 +134,6 @@ public class TeacherApiController {
         return ResponseEntity.ok("Đã lưu bảng điểm thành công");
     }
 
-    // Hàm hỗ trợ parse double an toàn
     private Double parseDouble(Object obj) {
         return (obj == null || obj.toString().isEmpty()) ? 0.0 : Double.valueOf(obj.toString());
     }
@@ -169,25 +153,21 @@ public class TeacherApiController {
     @PostMapping("/add")
     @Transactional
     public Teacher createTeacher(@RequestBody Teacher teacher) {
-        // 1. Tự động tăng mã GV (Ví dụ: GV001, GV002)
         long count = teacherRepository.count() + 1;
         String autoCode = "GV" + String.format("%03d", count);
         teacher.setTeacherCode(autoCode);
 
-        // 2. Tự động tính tuổi
         if (teacher.getBirthday() != null) {
             teacher.setAge(Period.between(teacher.getBirthday(), LocalDate.now()).getYears());
         }
 
-        // 3. Tạo tài khoản User để đăng nhập
         User newUser = new User();
-        newUser.setUsername(autoCode); // Username là mã GV (Ví dụ: GV001)
+        newUser.setUsername(autoCode);
         newUser.setEmail(teacher.getEmail());
         newUser.setFullName(teacher.getFullName());
         newUser.setRole(Role.ACCOUNTANT);
         newUser.setEnabled(true);
 
-        // Pass mặc định là ngày sinh ddMMyyyy
         String rawPassword = (teacher.getBirthday() != null)
                 ? teacher.getBirthday().format(DateTimeFormatter.ofPattern("ddMMyyyy"))
                 : "123456";
@@ -199,19 +179,17 @@ public class TeacherApiController {
         return teacherRepository.save(teacher);
     }
 
-    // --- QUẢN LÝ LỚP HỌC (DÀNH CHO GIÁO VIÊN) ---
-
     @GetMapping("/course/{courseId}/students")
     public ResponseEntity<List<StudentGradeDTO>> getCourseStudents(@PathVariable Long courseId) {
-        // Gọi phương thức Repository đã tạo ở trên
         List<StudentGradeDTO> students = studentRepository.findStudentsByCourseId(courseId);
         return ResponseEntity.ok(students);
     }
 
-    @PutMapping("/update/{id}")
+    // CHUYỂN SANG TEACHER CODE
+    @PutMapping("/update/{teacherCode}")
     @Transactional
-    public ResponseEntity<Teacher> updateTeacher(@PathVariable Long id, @RequestBody Teacher details) {
-        return teacherRepository.findById(id).map(teacher -> {
+    public ResponseEntity<Teacher> updateTeacher(@PathVariable String teacherCode, @RequestBody Teacher details) {
+        return teacherRepository.findByTeacherCode(teacherCode).map(teacher -> {
             teacher.setFullName(details.getFullName());
             teacher.setEmail(details.getEmail());
             teacher.setPhone(details.getPhone());
@@ -226,24 +204,43 @@ public class TeacherApiController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    @DeleteMapping("/delete/{id}")
+    // CHUYỂN SANG TEACHER CODE
+    @DeleteMapping("/delete/{teacherCode}")
     @Transactional
-    public ResponseEntity<Void> deleteTeacher(@PathVariable Long id) {
-        return teacherRepository.findById(id).map(teacher -> {
+    public ResponseEntity<Void> deleteTeacher(@PathVariable String teacherCode) {
+        return teacherRepository.findByTeacherCode(teacherCode).map(teacher -> {
             teacherRepository.delete(teacher);
             return ResponseEntity.ok().<Void>build();
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/schedule/{teacherId}")
-    public ResponseEntity<List<ScheduleResponse>> getSchedule(@PathVariable Long teacherId) {
-        List<ScheduleResponse> schedule = stService.getTeacherSchedule(teacherId);
+    // CHUYỂN SANG TEACHER CODE
+    @GetMapping("/schedule/{teacherCode}")
+    public ResponseEntity<List<ScheduleResponse>> getSchedule(@PathVariable String teacherCode) {
+        Teacher teacher = teacherRepository.findByTeacherCode(teacherCode)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy GV"));
+
+        List<ScheduleResponse> schedule = stService.getTeacherSchedule(teacher.getId());
         return ResponseEntity.ok(schedule);
     }
 
     @GetMapping("/advisor/class/{classId}")
     public ResponseEntity<List<AdvisorStudentDTO>> getAdvisorClass(@PathVariable Long classId) {
         return ResponseEntity.ok(teacherService.getStudentsByClass(classId));
+    }
+
+    @GetMapping("/{teacherCode}/advisor-class")
+    public ResponseEntity<?> getAdvisorClassByTeacher(@PathVariable String teacherCode) {
+        Teacher teacher = teacherRepository.findByTeacherCode(teacherCode)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy GV"));
+
+        // Giả sử trong Model Teacher bạn có quan hệ với ClassRoom (ví dụ: chủ nhiệm lớp
+        // nào)
+        // Hoặc bạn tìm trong bảng ClassRoom nơi advisor_id = teacher.id
+        ClassRoom classRoom = classRoomRepository.findByAdvisorId(teacher.getId())
+                .orElseThrow(() -> new RuntimeException("Giảng viên không chủ nhiệm lớp nào"));
+
+        return ResponseEntity.ok(classRoom);
     }
 
     @GetMapping("/available-slots/{scheduleId}")
@@ -254,21 +251,16 @@ public class TeacherApiController {
     @PostMapping("/postpone-reschedule")
     public ResponseEntity<?> handleTeacherReschedule(
             @RequestParam Long scheduleId,
-            @RequestParam String newDate, // Định dạng: YYYY-MM-DD
+            @RequestParam String newDate,
             @RequestParam Integer newStartP,
             @RequestParam Long newRoomId) {
 
         try {
             java.time.LocalDate date = java.time.LocalDate.parse(newDate);
-
-            // Gọi hàm xử lý hoãn buổi cũ và tạo buổi bù mới
             Schedule newSchedule = service.postponeAndFindReplacement(scheduleId, date, newStartP, newRoomId);
-
             return ResponseEntity.ok(newSchedule);
         } catch (Exception e) {
-            // Trả về lỗi nếu trùng lịch, trùng phòng hoặc rơi vào tuần 15
             return ResponseEntity.badRequest().body("Không thể bù tiết: " + e.getMessage());
         }
     }
-
 }

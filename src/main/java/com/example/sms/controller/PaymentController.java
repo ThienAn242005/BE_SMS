@@ -10,7 +10,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.example.sms.model.Payment;
 import com.example.sms.services.InvoiceService;
@@ -21,13 +20,13 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/payments")
-
-// Nhớ gỡ @CrossOrigin nếu đã có AppConfig để tránh lỗi 500 như nãy nhé
 public class PaymentController {
 
     private final PaymentService service;
+    
     @Autowired
     private VNPayService vnPayService;
+    
     @Autowired
     private InvoiceService invoiceService;
 
@@ -40,7 +39,15 @@ public class PaymentController {
         return service.getAll();
     }
 
-    // Lấy thông tin học phí của 1 sinh viên cụ thể
+    // --- 🟢 SỬA THEO STUDENT CODE ---
+    @GetMapping("/student/code/{studentCode}")
+    public ResponseEntity<List<Payment>> getPaymentsByStudentCode(@PathVariable String studentCode) {
+        // Bạn cần đảm bảo service.getByStudentCode đã được định nghĩa trong PaymentService
+        List<Payment> payments = service.getByStudentCode(studentCode);
+        return ResponseEntity.ok(payments);
+    }
+
+    // Giữ lại hàm ID cũ cho Admin/Kế toán
     @GetMapping("/student/{studentId}")
     public ResponseEntity<List<Payment>> getPaymentsByStudent(@PathVariable Long studentId) {
         List<Payment> payments = service.getByStudentId(studentId);
@@ -52,7 +59,6 @@ public class PaymentController {
         return service.save(p);
     }
 
-    // API thực hiện thanh toán (Cập nhật số tiền đã đóng)
     @PatchMapping("/{id}/pay")
     public ResponseEntity<Payment> processPayment(@PathVariable Long id, @RequestParam Double amount) {
         return service.getById(id).map(existing -> {
@@ -60,7 +66,6 @@ public class PaymentController {
             existing.setAmountPaid(currentPaid + amount);
             existing.setLastPaymentDate(java.time.LocalDateTime.now());
 
-            // Tự động cập nhật trạng thái dựa trên số tiền
             if (existing.getAmountPaid() >= existing.getTotalAmount()) {
                 existing.setStatus("PAID");
             } else {
@@ -71,16 +76,24 @@ public class PaymentController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    // --- 🟢 BỔ SUNG 1: API TẠO LINK THANH TOÁN VNPAY ---
+    // --- 🟢 SỬA: NHẬN SỐ TIỀN THANH TOÁN TỪ BODY (DÙNG CHO VNPAY) ---
     @PostMapping("/{id}/create-vnpay")
-    public ResponseEntity<?> createVNPayPayment(@PathVariable Long id, HttpServletRequest request) {
+    public ResponseEntity<?> createVNPayPayment(
+            @PathVariable Long id, 
+            @RequestBody Map<String, Long> payload, // Nhận số tiền từ Frontend
+            HttpServletRequest request) {
+            
         return service.getById(id).map(payment -> {
-            // Kiểm tra nếu getBalance() bị null thì mặc định là 0
-            Double balance = payment.getBalance();
-            long amount = (balance != null) ? balance.longValue() : 0L;
+            Long amount = payload.get("amount");
+            
+            // Nếu không gửi amount, mặc định lấy số tiền còn nợ (balance)
+            if (amount == null) {
+                Double balance = payment.getBalance();
+                amount = (balance != null) ? balance.longValue() : 0L;
+            }
 
             if (amount <= 0) {
-                return ResponseEntity.badRequest().body("Số tiền thanh toán không hợp lệ hoặc đã hoàn tất.");
+                return ResponseEntity.badRequest().body("Số tiền thanh toán không hợp lệ.");
             }
 
             String paymentUrl = vnPayService.createPaymentUrl(id, amount, request);
@@ -88,10 +101,8 @@ public class PaymentController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    // --- 🟢 BỔ SUNG 2: API NHẬN KẾT QUẢ TỪ VNPAY (CALLBACK) ---
     @GetMapping("/vnpay-callback")
     public ResponseEntity<?> vnpayCallback(@RequestParam Map<String, String> params) {
-        // 1. KIỂM TRA CHỮ KÝ BẢO MẬT
         boolean isValid = vnPayService.verifyPayment(new HashMap<>(params));
 
         if (!isValid) {
@@ -101,13 +112,9 @@ public class PaymentController {
         String responseCode = params.get("vnp_ResponseCode");
         String paymentIdStr = params.get("vnp_TxnRef");
 
-        // 2. NẾU CHỮ KÝ ĐÚNG VÀ RESPONSE CODE LÀ 00 (THÀNH CÔNG)
         if ("00".equals(responseCode) && paymentIdStr != null) {
             Long paymentId = Long.parseLong(paymentIdStr);
-
-            // Tiến hành trừ nợ trong Database
             service.processPaymentSuccess(paymentId);
-
             return ResponseEntity.ok(Map.of("status", "success"));
         }
 
@@ -127,7 +134,7 @@ public class PaymentController {
             response.put("studentCode", p.getStudent().getStudentCode());
             response.put("amount", p.getAmountPaid());
             response.put("payDate", p.getLastPaymentDate());
-            return ResponseEntity.ok(response); // Trả về ResponseEntity ngay trong map
+            return ResponseEntity.ok(response);
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -137,11 +144,9 @@ public class PaymentController {
         return ResponseEntity.noContent().build();
     }
 
-    // Thêm API để sinh viên xác nhận đã chuyển tiền, chờ kế toán duyệt
     @PatchMapping("/{id}/confirm-request")
     public ResponseEntity<Payment> confirmRequest(@PathVariable Long id) {
         return service.getById(id).map(existing -> {
-            // Chuyển trạng thái sang PROCESSING (Đang xử lý/Chờ đối soát)
             existing.setStatus("PROCESSING");
             return ResponseEntity.ok(service.save(existing));
         }).orElse(ResponseEntity.notFound().build());
@@ -154,7 +159,6 @@ public class PaymentController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // Cập nhật thông tin học phí tổng quát (Admin/Kế toán sửa)
     @PutMapping("/{id}")
     public ResponseEntity<Payment> update(@PathVariable Long id, @RequestBody Payment details) {
         return service.getById(id).map(existing -> {

@@ -1,6 +1,7 @@
 package com.example.sms.services;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -13,6 +14,8 @@ import com.example.sms.dto.StudentProfileDTO;
 import com.example.sms.model.Attendance;
 import com.example.sms.model.Schedule;
 import com.example.sms.model.Student;
+import com.example.sms.model.StudentAcademic;
+import com.example.sms.model.StudentProfile;
 import com.example.sms.repository.AttendanceRepository;
 import com.example.sms.repository.ScheduleRepository;
 import com.example.sms.repository.StudentRepository;
@@ -35,7 +38,6 @@ public class AttendanceService {
             Student student = studentRepository.findById(req.getStudentId())
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy sinh viên ID: " + req.getStudentId()));
 
-            // Logic: Nếu đã có thì lấy bản ghi cũ để cập nhật, chưa có thì tạo mới
             Attendance attendance = attendanceRepository
                     .findByScheduleIdAndStudentId(scheduleId, req.getStudentId())
                     .orElse(new Attendance());
@@ -58,19 +60,30 @@ public class AttendanceService {
 
         Long courseId = schedule.getCourse().getId();
         List<Student> students = studentRepository.findByCourseId(courseId);
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
         return students.stream().map(s -> {
             StudentProfileDTO dto = new StudentProfileDTO();
             dto.setId(s.getId());
-            dto.setStudentCode(s.getUser().getUsername());
+            dto.setStudentCode(s.getStudentCode());
             dto.setFullName(s.getFullName());
-            dto.setEmail(s.getUser().getEmail());
-            dto.setPhone(s.getPhone());
-            dto.setBirthday(s.getBirthday() != null ? s.getBirthday().toString() : ""); 
-            dto.setAcademicStatus(s.getAcademicStatus() != null ? s.getAcademicStatus().toString() : "NORMAL");
-            dto.setGpa(s.getGpa() != null ? s.getGpa() : 0.0);
+
+            StudentProfile profile = s.getProfile();
+            if (profile != null) {
+                dto.setEmail(profile.getEmail());
+                dto.setPhone(profile.getPhone());
+                if (profile.getBirthday() != null) {
+                    dto.setBirthday(profile.getBirthday().format(formatter));
+                }
+            }
+
+            StudentAcademic academic = s.getAcademic();
+            if (academic != null) {
+                dto.setAcademicStatus(academic.getAcademicStatus() != null ? academic.getAcademicStatus() : "NORMAL");
+                dto.setGpa(academic.getGpa() != null ? academic.getGpa() : 0.0);
+                dto.setDebt(academic.isDebt());
+            }
             
-            // QUAN TRỌNG: Lấy dữ liệu điểm danh đã lưu từ Database đổ vào DTO
             attendanceRepository.findByScheduleIdAndStudentId(scheduleId, s.getId())
                 .ifPresent(a -> {
                     dto.setAttendanceStatus(a.getStatus());

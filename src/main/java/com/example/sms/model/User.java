@@ -40,9 +40,14 @@ public class User {
 
     private String address; // địa chỉ
     private boolean enabled = true;
-    @OneToOne(mappedBy = "user") // "user" là tên biến bạn đặt trong class Student
+    @OneToOne(mappedBy = "user")
     private Student student;
+
     @OneToOne(mappedBy = "user")
     private Accountant accountant;
+
+    // THÊM DÒNG NÀY ĐỂ HẾT LỖI UNDEFINED TRONG AUTHCONTROLLER
+    @OneToOne(mappedBy = "user")
+    private Teacher teacher;
 
 }

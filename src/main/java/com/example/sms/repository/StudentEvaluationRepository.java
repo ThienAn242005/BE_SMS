@@ -16,4 +16,5 @@ public interface StudentEvaluationRepository extends JpaRepository<StudentEvalua
 
     // Trả về List để không bao giờ bị crash nếu lỡ có dữ liệu rác bị trùng
     List<StudentEvaluation> findAllByStudentIdAndSemesterId(Long studentId, Long semesterId);
+    List<StudentEvaluation> findAllByStudentStudentCodeAndSemesterId(String studentCode, Long semesterId);
 }

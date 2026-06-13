@@ -4,5 +4,6 @@ public enum NotificationType {
     ACADEMIC, 
     SYSTEM,   
     TUITION,
-    INFO
+    INFO,
+    FINANCE
 }

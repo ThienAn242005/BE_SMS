@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.sms.model.Enrollment;
@@ -12,68 +13,76 @@ import com.example.sms.services.EnrollmentService;
 
 @RestController
 @RequestMapping("/api/enrollments")
-// Cho phép React (Vite) truy cập và xử lý các phương thức CRUD
+@PreAuthorize("hasAnyRole('STUDENT', 'ADMIN')")
 @CrossOrigin(origins = "http://localhost:5173", allowedHeaders = "*")
 public class EnrollmentApiController {
 
     private final EnrollmentService enrollmentService;
 
-    // Sử dụng Constructor Injection để đảm bảo tính sẵn sàng của Service
     public EnrollmentApiController(EnrollmentService enrollmentService) {
         this.enrollmentService = enrollmentService;
     }
 
     /**
      * 1. LẤY TẤT CẢ ĐĂNG KÝ
-     * Trả về: List<Enrollment> -> JSON Array []
      */
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<Enrollment>> getAllEnrollments() {
         return ResponseEntity.ok(enrollmentService.getAll());
     }
 
     /**
-     * 2. LẤY DANH SÁCH THEO SINH VIÊN
-     * Đảm bảo React nhận được một mảng để dùng hàm .map() hoặc .forEach()
+     * 🟢 ĐÃ SỬA: Khớp với React gọi /api/enrollments/student/{studentCode}
      */
-    @GetMapping("/student/{studentId}")
+    @GetMapping("/student/{studentCode}")
+    public ResponseEntity<List<Enrollment>> getEnrollmentsByStudentCode(@PathVariable String studentCode) {
+        // Sử dụng logic tìm theo String code để tránh lỗi 403/mismatched path
+        List<Enrollment> enrollments = enrollmentService.getByStudentCode(studentCode);
+        return ResponseEntity.ok(enrollments);
+    }
+
+    /**
+     * 🟢 ĐÃ SỬA: Khớp với React gọi POST /api/enrollments/enroll
+     */
+    @PostMapping("/enroll")
+    public ResponseEntity<?> enrollCourseByCode(@RequestBody Map<String, Object> payload) {
+        try {
+            String studentCode = (String) payload.get("studentCode");
+            Object courseIdObj = payload.get("courseId");
+
+            if (studentCode == null || courseIdObj == null) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Thiếu studentCode hoặc courseId"));
+            }
+
+            Long courseId = Long.valueOf(courseIdObj.toString());
+            Enrollment saved = enrollmentService.enrollStudentByCode(studentCode, courseId);
+            return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /**
+     * 2. GIỮ LẠI (Nếu cần dùng ID số cho nội bộ)
+     */
+    @GetMapping("/id/{studentId}")
     public ResponseEntity<List<Enrollment>> getEnrollmentsByStudent(@PathVariable Long studentId) {
         List<Enrollment> enrollments = enrollmentService.getByStudentId(studentId);
         return ResponseEntity.ok(enrollments);
     }
 
     /**
-     * 3. ĐĂNG KÝ MÔN HỌC MỚI
-     */
-    @PostMapping("/enroll")
-    public ResponseEntity<?> enrollCourse(@RequestBody Map<String, Long> payload) {
-        Long studentId = payload.get("studentId");
-        Long courseId = payload.get("courseId");
-
-        if (studentId == null || courseId == null) {
-            return ResponseEntity.badRequest().body("Thiếu studentId hoặc courseId");
-        }
-
-        try {
-            Enrollment saved = enrollmentService.enrollStudent(studentId, courseId);
-            return ResponseEntity.status(HttpStatus.CREATED).body(saved);
-        } catch (Exception e) {
-            // Trả về lỗi Logic (Trùng lịch, đầy sĩ số...)
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
-    }
-
-    /**
      * 4. HỦY ĐĂNG KÝ (XÓA)
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteEnrollment(@PathVariable Long id) {
+    public ResponseEntity<?> deleteEnrollment(@PathVariable Long id) {
         try {
             enrollmentService.delete(id);
-            return ResponseEntity.ok("Đã hủy đăng ký thành công");
+            return ResponseEntity.ok(Map.of("message", "Đã hủy đăng ký thành công"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                                 .body("Lỗi: " + e.getMessage());
+                                 .body(Map.of("message", "Lỗi: " + e.getMessage()));
         }
     }
 
@@ -81,11 +90,12 @@ public class EnrollmentApiController {
      * 5. DUYỆT ĐĂNG KÝ
      */
     @PatchMapping("/{id}/approve")
-    public ResponseEntity<String> approveEnrollment(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> approveEnrollment(@PathVariable Long id) {
         return enrollmentService.findById(id).map(enrollment -> {
             enrollment.setApproved(true);
             enrollmentService.save(enrollment);
-            return ResponseEntity.ok("Đã duyệt môn học và cập nhật học phí");
-        }).orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body("Không tìm thấy ID"));
+            return ResponseEntity.ok(Map.of("message", "Đã duyệt môn học và cập nhật học phí"));
+        }).orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Không tìm thấy ID")));
     }
 }

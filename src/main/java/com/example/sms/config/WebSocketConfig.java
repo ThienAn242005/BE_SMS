@@ -21,7 +21,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Endpoint để React kết nối tới
-        registry.addEndpoint("/ws-gs-guide")
+        registry.addEndpoint("/ws-sms")
                 .setAllowedOrigins("http://localhost:5173") // Cổng React của anh
                 .withSockJS();
     }

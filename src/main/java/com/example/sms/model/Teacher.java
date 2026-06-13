@@ -41,4 +41,7 @@ public class Teacher {
     @JoinColumn(name = "user_id")
     @JsonIgnoreProperties("teacher")
     private User user;
+    @OneToOne(mappedBy = "advisor")
+    @JsonIgnoreProperties("advisor") // Tránh vòng lặp JSON: Class -> Teacher -> Class
+    private ClassRoom advisorClass;
 }

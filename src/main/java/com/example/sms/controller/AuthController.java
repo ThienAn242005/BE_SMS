@@ -40,22 +40,27 @@ public ResponseEntity<?> login(@RequestBody LoginRequest request) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Incorrect password"));
         }
 
-        // Tạo Token JWT
-        String token = JwtUtil.generateToken(user.getUsername());
+       // Sửa dòng tạo token thành:
+String token = JwtUtil.generateToken(user.getUsername(), user.getRole().name());
 
-        // TRẢ VỀ DỮ LIỆU
         Map<String, Object> res = new HashMap<>(); 
         res.put("token", token);
         res.put("username", user.getUsername());
         res.put("role", user.getRole());
 
-        // 🔥 PHẦN QUAN TRỌNG: Lấy fullName để tránh lỗi null ở React
-        // Nếu user có liên kết với Student thì lấy tên Student, không thì lấy tên User
+        // 🔥 SỬA LỖI TẠI ĐÂY: Xử lý lấy tên cho cả Student và Teacher
+        String displayName = user.getUsername(); // Mặc định là username
+
         if (user.getStudent() != null) {
-            res.put("fullName", user.getStudent().getFullName());
-        } else {
-            res.put("fullName", user.getUsername()); // Cho Admin
-        }
+            // Nếu là Sinh viên -> Lấy tên từ bảng Student
+            displayName = user.getStudent().getFullName();
+        } else if (user.getTeacher() != null) {
+            // Nếu là Giảng viên -> Lấy tên từ bảng Teacher
+            displayName = user.getTeacher().getFullName();
+        } 
+        // Nếu là Admin thì displayName vẫn giữ là username hoặc ông có thể để "Admin"
+
+        res.put("fullName", displayName);
 
         return ResponseEntity.ok(res);
 
@@ -64,7 +69,6 @@ public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", e.getMessage()));
     }
 }
-
     public static class LoginRequest {
         private String username;
         private String password;

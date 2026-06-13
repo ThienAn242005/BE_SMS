@@ -10,6 +10,20 @@ import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
+    // --- 🟢 BỔ SUNG: TRUY VẤN THEO STUDENT CODE (DÙNG CHO CLIENT/REACT) ---
+
+    // Tìm danh sách hóa đơn theo mã sinh viên
+    List<Payment> findByStudentStudentCode(String studentCode);
+
+    // Tìm hóa đơn cụ thể theo mã sinh viên và học kỳ
+    Optional<Payment> findByStudentStudentCodeAndSemester(String studentCode, String semester);
+
+    // Tìm hóa đơn theo mã sinh viên và trạng thái
+    List<Payment> findByStudentStudentCodeAndStatus(String studentCode, String status);
+
+
+    // --- 🔵 CÁC HÀM CŨ (GIỮ NGUYÊN TUYỆT ĐỐI) ---
+
     List<Payment> findTop5ByOrderByCreatedAtDesc();
 
     Optional<Payment> findByStudentIdAndSemester(Long studentId, String semester);

@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Data;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Data
 @Entity
 @Table(name = "student_evaluations")
@@ -14,6 +16,7 @@ public class StudentEvaluation {
 
     @ManyToOne
     @JoinColumn(name = "student_id")
+    @JsonIgnoreProperties({"program", "grades", "enrollments","paymments"})
     private Student student; // Liên kết với bảng Student
 
     @ManyToOne

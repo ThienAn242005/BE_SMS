@@ -25,7 +25,9 @@ public class Enrollment {
 
     private LocalDate registrationDate;
     private boolean approved;
-
+    @ManyToOne
+    @JoinColumn(name = "term_id") // Gắn trực tiếp vào học kỳ đăng ký
+    private AcademicTerm academicTerm;
     @ManyToOne
     @JoinColumn(name = "student_id")
     @JsonIgnore

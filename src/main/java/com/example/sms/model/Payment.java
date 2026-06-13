@@ -3,6 +3,7 @@ package com.example.sms.model;
 import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -29,6 +30,7 @@ public class Payment {
     private String semester; // Học kỳ (ví dụ: HK1-2025)
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "student_id")
+    @JsonIgnoreProperties({"payments", "program", "enrollments"})
     private Student student;
     @OneToOne
     @JoinColumn(name = "enrollment_id") // Tên cột khóa ngoại trong bảng payments
