@@ -1,12 +1,19 @@
-# Bước 1: Build file JAR bằng Maven
-FROM maven:3.8.5-openjdk-21 AS build
-WORKDIR /app
-COPY . .
-RUN ./mvnw clean package -DskipTests
+# Build
+FROM maven:3.9.9-eclipse-temurin-21 AS build
 
-# Bước 2: Chạy ứng dụng Java
-FROM openjdk:21-jdk-slim
 WORKDIR /app
+
+COPY . .
+
+RUN mvn clean package -DskipTests
+
+# Run
+FROM eclipse-temurin:21-jre
+
+WORKDIR /app
+
 COPY --from=build /app/target/*.jar app.jar
+
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+
+ENTRYPOINT ["java","-jar","app.jar"]
